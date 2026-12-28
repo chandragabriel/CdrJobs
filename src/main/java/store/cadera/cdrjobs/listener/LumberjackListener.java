@@ -82,6 +82,7 @@ public final class LumberjackListener implements Listener {
         plugin.getServer().getPluginManager().callEvent(new ProfessionActionEvent(player, JobType.LUMBERJACK, ProfessionActionType.CHOP_LOG, 1));
         long amount = lumber.applyXp(player,
                 Math.max(1L, Math.round(base * Math.max(0D, plugin.getConfig().getDouble("lumberjack.xp-multiplier", 1D)))));
+        amount = plugin.specializations().apply(player, JobType.LUMBERJACK, ELDER.contains(event.getBlock().getType()), amount);
         JobProgress progress = progression.addXp(player, JobType.LUMBERJACK, amount);
         if (plugin.getConfig().getBoolean("settings.actionbar-xp", true)) {
             long required = levels.xpRequiredForNextLevel(progress.level());

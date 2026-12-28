@@ -188,6 +188,9 @@ public final class AdminMenu implements Listener {
                 amount(p,t,j,"addmasteryxp","Tambah XP Mastery",1,1000000,100,here));
         page.put(15,Material.BEACON,"§6Atur tier Mastery",() ->
                 amount(p,t,j,"setmastery","Atur tier Mastery",0,mastery.maxTier(),mastery.state(t.getUniqueId(),j).tier(),here));
+        page.put(22,Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE,"§6Reset spesialisasi",() ->
+                confirm(p,t,"Reset spesialisasi","§cHapus jalur, hitungan bonus dan jeda.",here,"resetspec",t.getName(),j.name()),
+                "§f"+plugin.specializations().label(t.getUniqueId(),j),"§7Level dan skill tetap tersimpan.");
         page.put(29,Material.CLOCK,"§eReset cooldown",() ->
                 confirm(p,t,"Reset cooldown","§7Hapus cooldown kemampuan.",here,"resetcooldown",t.getName(),j.name()));
         page.put(30,Material.TARGET,"§eReset trial",() ->
@@ -232,7 +235,7 @@ public final class AdminMenu implements Listener {
                 ? " / " + args[2] : " / Global");
         String warning = switch (args[0]) {
             case "setlevel" -> "§cXP level berjalan menjadi 0.";
-            case "reset", "resetjob", "resettrial", "forcerespec" -> "§cTidak dapat dibatalkan.";
+            case "reset", "resetspec", "resetjob", "resettrial", "forcerespec" -> "§cTidak dapat dibatalkan.";
             default -> "§7Periksa tujuan sebelum lanjut.";
         };
         page.put(22,Material.WRITTEN_BOOK,"§f" + label,null,"§e" + scope,detail,warning);

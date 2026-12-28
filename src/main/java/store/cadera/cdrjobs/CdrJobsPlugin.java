@@ -37,6 +37,8 @@ public final class CdrJobsPlugin extends JavaPlugin {
     private store.cadera.cdrjobs.gui.AdminMenu adminMenu;
     private store.cadera.cdrjobs.custom.CustomJobs custom;
     private JobsMenu playerHome;
+    private Specializations specialization;
+    public Specializations specializations() { return specialization; }
     private LicenseGate activation;
 
     public void home(org.bukkit.entity.Player player, boolean admin) {
@@ -132,6 +134,8 @@ public final class CdrJobsPlugin extends JavaPlugin {
         AdminCommand adminCommand = new AdminCommand(this, database, professionStore, progression, hunter, rebirth, mastery, resonance);
         adminMenu = adminCommand.menu();
         playerHome = menu;
+        specialization = new Specializations(this,database,menu);
+        getServer().getPluginManager().registerEvents(specialization,this);
         try { custom = new store.cadera.cdrjobs.custom.CustomJobs(this, database, vault); }
         catch (Exception ex) { getLogger().log(Level.SEVERE,"Custom jobs disabled. Check professions directory.",ex); }
         registerCommand("cdrjobs", playerCommand, playerCommand);
@@ -168,6 +172,7 @@ public final class CdrJobsPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (activation != null) activation.close();
+        if (specialization != null) specialization.close();
         if (custom != null) custom.close();
         if (adminMenu != null) adminMenu.closeAll();
         if (api != null) getServer().getServicesManager().unregister(CdrJobsAPI.class, api);
@@ -223,6 +228,7 @@ public final class CdrJobsPlugin extends JavaPlugin {
         loadMessages();
         ConfigValidator.validate(this);
         if (leaderboardService != null) leaderboardService.invalidateAll();
+        if (specialization != null) specialization.reload();
         if (custom != null) custom.reload();
         if (minerListener != null) minerListener.refreshXpMap();
         if (farmerListener != null) farmerListener.refreshXpMap();

@@ -1,4 +1,4 @@
-# CdrJobs v1.9.0 — PROFESSION EDITOR
+# CdrJobs v2.0.0 — SPECIALIZATIONS
 # Production defaults. MENKIESTES SOFTWARE / CADERA
 settings:
   max-level: 100
@@ -311,3 +311,21 @@ anti-exploit: { placed-ore-tracking: true, piston-move-tracking: true, cleanup-e
 # custom-reward-commands:
 #   smith-badge: "lp user {uuid} permission set title.smith true"
 custom-reward-commands: {}
+
+specialization:
+  enabled: true
+  level: 25
+  switch-seconds: 604800
+  # Double only the bonus on every Nth matching action. 0 disables bursts.
+  burst-every: 10
+  bonus:
+    HIGHLAND: 12
+    ABYSS: 15
+    FIELD: 12
+    EXOTIC: 20
+    RANGER: 12
+    SLAYER: 20
+    FORESTER: 12
+    ELDER: 18
+    RIVER: 12
+    OCEAN: 15

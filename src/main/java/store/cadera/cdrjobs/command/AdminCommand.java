@@ -81,6 +81,18 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             case "resonancedebug" -> handleResonanceDebug(sender, args);
             case "reload" -> handleReload(sender, args);
             case "reset" -> handleReset(sender, args);
+            case "resetspec" -> {
+                Player target = onlineTarget(sender,args,3,"/cdrjobsadmin resetspec <player> <job>");
+                if (target != null) {
+                    JobType job = parseJob(sender,args[2]);
+                    if (job != null) {
+                        database.paths().clear(target.getUniqueId(),job.name());
+                        sender.sendMessage("§aReset spesialisasi " + target.getName() + " • " + job.name());
+                        plugin.getLogger().info("Specialization reset by "+sender.getName()+" target="+target.getUniqueId()+" job="+job.name());
+                    }
+                }
+                yield true;
+            }
             case "resetjob" -> handleResetJob(sender, args);
             case "resettrial" -> handleResetTrial(sender, args);
             case "resetcooldown" -> handleResetCooldown(sender, args);
@@ -123,7 +135,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             MasteryService.State ms = mastery.state(uuid, job);
             sender.sendMessage("§7- §b" + job.displayName() + " §7Lv.§f" + p.level() + " §7XP §f" + p.xp()
                     + " §8• §d" + JobRanks.title(job, p.level()) + " §8• §6M." + mastery.roman(ms.tier())
-                    + " §7(" + ms.totalXp() + " XP)");
+                    + " §7(" + ms.totalXp() + " XP) §6" + plugin.specializations().label(uuid,job));
             Map<String,Long> counters = store.getCounters(uuid, job.name());
             Map<String,Boolean> flags = store.getFlags(uuid, job.name());
             if (!counters.isEmpty()) sender.sendMessage("  §7Counters: §f" + counters);
@@ -335,7 +347,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         for (JobType job : JobType.values()) {
             JobProgress p = database.getProgress(uuid, job);
             MasteryService.State ms = mastery.state(uuid, job);
-            b.append('[').append(job.name()).append("]\nlevel=").append(p.level())
+            b.append('[').append(job.name()).append("]\nspecialization=").append(plugin.specializations().label(uuid,job)).append("\nlevel=").append(p.level())
                     .append("\nxp=").append(p.xp())
                     .append("\nrank=").append(JobRanks.title(job, p.level()))
                     .append("\nmastery_tier=").append(ms.tier())
@@ -404,14 +416,14 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage("§3CdrJobs Admin Commands");
         sender.sendMessage("§bdiagnose, inspect, hunterdebug, resonancedebug, reload, export");
         sender.sendMessage("§baddxp, setlevel, addessence, setessence, addmasteryxp, setmastery");
-        sender.sendMessage("§breset, resetjob, resettrial, resetcooldown, forcerespec");
+        sender.sendMessage("§breset, resetspec, resetjob, resettrial, resetcooldown, forcerespec");
     }
 
     @Override
     public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                                  @NotNull String alias, @NotNull String[] args) {
         List<String> root = List.of("custom","gui","diagnose","inspect","hunterdebug","resonancedebug","reload","export","addxp","setlevel",
-                "addessence","setessence","addmasteryxp","setmastery","reset","resetjob","resettrial","resetcooldown","forcerespec");
+                "addessence","setessence","addmasteryxp","setmastery","reset","resetspec","resetjob","resettrial","resetcooldown","forcerespec");
         if (args.length == 1) return filter(root, args[0]);
         if (args.length >= 2 && List.of("custom","input").contains(args[0].toLowerCase(Locale.ROOT))) return List.of();
         if (args.length == 2 && !List.of("diagnose","reload").contains(args[0].toLowerCase(Locale.ROOT))) {
@@ -419,7 +431,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             Bukkit.getOnlinePlayers().forEach(p -> names.add(p.getName()));
             return filter(names, args[1]);
         }
-        if (args.length == 3 && List.of("resetjob","resettrial","resetcooldown","forcerespec","addxp","setlevel","addmasteryxp","setmastery")
+        if (args.length == 3 && List.of("resetspec","resetjob","resettrial","resetcooldown","forcerespec","addxp","setlevel","addmasteryxp","setmastery")
                 .contains(args[0].toLowerCase(Locale.ROOT))) {
             return filter(Arrays.stream(JobType.values()).map(j -> j.name().toLowerCase(Locale.ROOT)).toList(), args[2]);
         }

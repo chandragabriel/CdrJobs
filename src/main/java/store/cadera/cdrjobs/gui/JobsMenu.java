@@ -34,6 +34,7 @@ public final class JobsMenu {
     public static final String FISHER_TITLE = ChatColor.BLUE + "Path • Fisher";
     public static final String FISHER_TRIALS_TITLE = ChatColor.DARK_AQUA + "Tidebound • Trials";
 
+    private final CdrJobsPlugin plugin;
     private final Database db;
     private final ProfessionStore store;
     private final LevelService levels;
@@ -49,6 +50,7 @@ public final class JobsMenu {
     public JobsMenu(CdrJobsPlugin plugin, Database db, ProfessionStore store, LevelService levels,
                     MinerTrialService mt, FarmerService farmer, HunterService hunter,
                     LumberjackService lumber, FisherService fisher, ProfileService profiles) {
+        this.plugin = plugin;
         this.db = db;
         this.store = store;
         this.levels = levels;
@@ -88,6 +90,8 @@ public final class JobsMenu {
                     "§eKlik untuk Path of Ascension."
             ), action, null));
         }
+        inv.setItem(20, item(Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE,"§6Spesialisasi",
+                List.of("§7Pilih satu jalur per profesi."), "open_specialization", null));
         inv.setItem(24, item(Material.WRITABLE_BOOK, "§bProfesi tambahan",
                 List.of("§7Lihat aktivitas, progres dan hadiah."), "open_custom", null));
         inv.setItem(22, item(Material.RECOVERY_COMPASS, "§3✦ Adventurer Profile",
@@ -124,6 +128,7 @@ public final class JobsMenu {
             lore.add("§fLevel: §b" + progress.level());
             lore.add("§fXP: §b" + (progress.level() >= levels.maxLevel() ? "MAX" : progress.xp() + "/" + levels.xpRequiredForNextLevel(progress.level())));
             lore.add(xpBar(progress));
+            lore.add("§7Spesialisasi: §6" + plugin.specializations().label(target.getUniqueId(),job));
             lore.add("§f" + activityName + ": §e" + activity);
             if (job == JobType.HUNTER) {
                 lore.add("§7Mob: §f" + store.getCounter(target.getUniqueId(), JobType.HUNTER.name(), "mob_kills")
@@ -251,6 +256,8 @@ public final class JobsMenu {
                 "§7" + JobRanks.title(job, progress.level()), "§fLevel §b" + progress.level(),
                 xpBar(progress), "§dFate Essence: " + balance, "§eKlik untuk menyegarkan."),
                 action.replace("upgrade_", "open_").replace("_skill", ""), null));
+        inv.setItem(0, item(Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE,"§6Spesialisasi",
+                List.of("§f"+plugin.specializations().label(player.getUniqueId(),job),"§eLihat pilihan"),"open_specialization",job.name()));
         inv.setItem(45, trials);
         inv.setItem(53, back("back_main"));
         inv.setItem(8, item(Material.BOOK, "§ePanduan skill", List.of(

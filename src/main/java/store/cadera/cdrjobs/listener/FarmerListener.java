@@ -76,6 +76,7 @@ public final class FarmerListener implements Listener {
         plugin.getServer().getPluginManager().callEvent(new ProfessionActionEvent(player, JobType.FARMER, ProfessionActionType.HARVEST_CROP, 1));
         long amount = farmer.applyXpModifiers(player,
                 Math.max(1L, Math.round(base * Math.max(0D, plugin.getConfig().getDouble("farmer.xp-multiplier", 1D)))));
+        amount = plugin.specializations().apply(player, JobType.FARMER, RARE.contains(original), amount);
         JobProgress progress = progression.addXp(player, JobType.FARMER, amount);
 
         if (farmer.autoReplant(player) && REPLANT.contains(original)) {

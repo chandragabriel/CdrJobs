@@ -138,7 +138,7 @@ public final class HunterListener implements Listener {
         boolean dangerous = hunter.dangerous(type);
         hunter.recordMobReward(killer);
         hunter.setDebugReason(killer, "Mob reward accepted: " + type + " base XP " + baseXp + ".");
-        grantHunterProgress(killer, baseXp, dangerous, true, "Mob Kill");
+        grantHunterProgress(killer, baseXp, dangerous, true, false, "Mob Kill");
     }
 
     private void handlePlayerKill(Player killer, Player victim) {
@@ -161,10 +161,10 @@ public final class HunterListener implements Listener {
         hunter.recordPvpReward(killer);
         boolean countTowardTrials = plugin.getConfig().getBoolean("hunter.pvp.count-toward-trials", true);
         plugin.getServer().getPluginManager().callEvent(new HunterPvpRewardEvent(killer, victim, baseXp, countTowardTrials));
-        grantHunterProgress(killer, baseXp, false, countTowardTrials, "PvP Kill");
+        grantHunterProgress(killer, baseXp, false, countTowardTrials, true, "PvP Kill");
     }
 
-    private void grantHunterProgress(Player killer, int baseXp, boolean dangerous, boolean countTowardTrials, String source) {
+    private void grantHunterProgress(Player killer, int baseXp, boolean dangerous, boolean countTowardTrials, boolean pvp, String source) {
         long time = killer.getWorld().getTime();
         boolean night = time >= 13000 && time <= 23000;
 
@@ -184,6 +184,7 @@ public final class HunterListener implements Listener {
         double multiplier = Math.max(0.0D, plugin.getConfig().getDouble("hunter.xp-multiplier", 1.0D));
         long tunedBase = Math.max(1L, Math.round(baseXp * multiplier));
         long amount = hunter.applyXp(killer, tunedBase, dangerous);
+        if (!pvp) amount = plugin.specializations().apply(killer, JobType.HUNTER, dangerous, amount);
         JobProgress progress = progression.addXp(killer, JobType.HUNTER, amount);
 
         if (plugin.getConfig().getBoolean("settings.actionbar-xp", true)) {

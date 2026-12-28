@@ -103,6 +103,7 @@ public final class MinerListener implements Listener {
         long tuned = Math.max(1L, Math.round(base * Math.max(0.01D, plugin.getConfig().getDouble("miner.xp-multiplier", 1D))));
         long amount = abilities.applyXpBoost(player, skills.applyMinerXpModifiers(player, tuned));
         plugin.getServer().getPluginManager().callEvent(new ProfessionActionEvent(player, JobType.MINER, ProfessionActionType.MINE_ORE, 1));
+        amount = plugin.specializations().apply(player, JobType.MINER, block.getY() < 0, amount);
         JobProgress progress = progression.addXp(player, JobType.MINER, amount);
         streak(player);
 

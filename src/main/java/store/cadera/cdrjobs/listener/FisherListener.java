@@ -96,6 +96,7 @@ public final class FisherListener implements Listener {
         long amount = fisher.applyXp(player,
                 Math.max(1L, Math.round(base * Math.max(0D, plugin.getConfig().getDouble("fisher.xp-multiplier", 1D)))),
                 ocean, treasure);
+        amount = plugin.specializations().apply(player, JobType.FISHER, ocean, amount);
         JobProgress progress = progression.addXp(player, JobType.FISHER, amount);
         if (plugin.getConfig().getBoolean("settings.actionbar-xp", true)) {
             long required = levels.xpRequiredForNextLevel(progress.level());
