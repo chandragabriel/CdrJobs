@@ -58,6 +58,7 @@ public final class MenuListener implements Listener {
         if (action == null) return;
         try {
             switch (action) {
+                case "open_custom" -> org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> plugin.openCustom(player,false));
                 case "open_profile" -> menu.openProfile(player, player);
                 case "open_miner", "back_miner" -> menu.openMiner(player);
                 case "open_miner_trials" -> menu.openTrials(player);

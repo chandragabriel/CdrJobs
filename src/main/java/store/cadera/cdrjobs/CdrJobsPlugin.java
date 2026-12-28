@@ -35,7 +35,24 @@ import java.util.logging.Level;
 
 public final class CdrJobsPlugin extends JavaPlugin {
     private store.cadera.cdrjobs.gui.AdminMenu adminMenu;
+    private store.cadera.cdrjobs.custom.CustomJobs custom;
+    private JobsMenu playerHome;
     private LicenseGate activation;
+
+    public void home(org.bukkit.entity.Player player, boolean admin) {
+        if (admin) adminMenu.open(player);
+        else if (player.hasPermission("cdrjobs.use")) playerHome.openMain(player);
+    }
+
+    public void openCustom(org.bukkit.entity.Player player, boolean admin) {
+        if (custom == null) player.sendMessage("§cProfesi tambahan tidak tersedia. Periksa log.");
+        else custom.open(player, admin);
+    }
+
+    public void customInput(org.bukkit.entity.Player player, String text) {
+        if (custom != null) custom.input(player, text);
+    }
+
     private FileConfiguration messages;
     private Database database;
     private ProfessionStore professionStore;
@@ -114,6 +131,9 @@ public final class CdrJobsPlugin extends JavaPlugin {
         LivingJobsCommand playerCommand = new LivingJobsCommand(jobsCommand, livingProfessions);
         AdminCommand adminCommand = new AdminCommand(this, database, professionStore, progression, hunter, rebirth, mastery, resonance);
         adminMenu = adminCommand.menu();
+        playerHome = menu;
+        try { custom = new store.cadera.cdrjobs.custom.CustomJobs(this, database, vault); }
+        catch (Exception ex) { getLogger().log(Level.SEVERE,"Custom jobs disabled. Check professions directory.",ex); }
         registerCommand("cdrjobs", playerCommand, playerCommand);
         registerCommand("cdrjobsadmin", adminCommand, adminCommand);
 
@@ -148,6 +168,7 @@ public final class CdrJobsPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (activation != null) activation.close();
+        if (custom != null) custom.close();
         if (adminMenu != null) adminMenu.closeAll();
         if (api != null) getServer().getServicesManager().unregister(CdrJobsAPI.class, api);
         api = null;
@@ -202,6 +223,7 @@ public final class CdrJobsPlugin extends JavaPlugin {
         loadMessages();
         ConfigValidator.validate(this);
         if (leaderboardService != null) leaderboardService.invalidateAll();
+        if (custom != null) custom.reload();
         if (minerListener != null) minerListener.refreshXpMap();
         if (farmerListener != null) farmerListener.refreshXpMap();
         if (hunterListener != null) hunterListener.refreshXpMap();

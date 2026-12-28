@@ -109,6 +109,8 @@ public final class AdminMenu implements Listener {
                 confirm(p, null, "Muat ulang", "§7Baca ulang konfigurasi dari disk.", () -> open(p), "reload"));
         page.put(16, Material.EMERALD, "§aCadera Connect aktif", null,
                 "§7Versi §f" + plugin.getPluginMeta().getVersion(), "§7Penyimpanan §fSQLite");
+        page.put(20, Material.WRITABLE_BOOK, "§bEditor profesi", () -> plugin.openCustom(p,true),
+                "§7Buat profesi, atur aktivitas dan hadiah.");
         page.put(22, Material.BOOK, "§bPanduan admin", null,
                 "§7Klik kepala untuk memilih pemain.",
                 "§7Buka profesi untuk mengatur progres.",

@@ -305,3 +305,9 @@ fisher:
   trials: { trial-of-tide: { catches: 250 }, trial-of-abyss: { catches: 1000, treasures: 50, ocean-catches: 100 } }
   abilities: { oceans-call: { duration-seconds: 20, cooldown-seconds: 300, xp-bonus-percent: 25.0 } }
 anti-exploit: { placed-ore-tracking: true, piston-move-tracking: true, cleanup-exploded-ores: true }
+
+# Only server owners should edit these console templates. No leading slash.
+# Example below requires LuckPerms. Reference the template ID in Reward Editor.
+# custom-reward-commands:
+#   smith-badge: "lp user {uuid} permission set title.smith true"
+custom-reward-commands: {}

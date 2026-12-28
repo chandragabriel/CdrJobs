@@ -88,6 +88,8 @@ public final class JobsMenu {
                     "§eKlik untuk Path of Ascension."
             ), action, null));
         }
+        inv.setItem(24, item(Material.WRITABLE_BOOK, "§bProfesi tambahan",
+                List.of("§7Lihat aktivitas, progres dan hadiah."), "open_custom", null));
         inv.setItem(22, item(Material.RECOVERY_COMPASS, "§3✦ Adventurer Profile",
                 List.of("§7Ringkasan seluruh Five Paths.", "§eKlik untuk membuka profile."), "open_profile", null));
         player.openInventory(inv);

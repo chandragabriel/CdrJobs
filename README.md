@@ -3,7 +3,11 @@
 **Choose Your Path, Shape Your Fate.**
 
 Standalone fantasy profession progression for Paper 1.21.x.
-Current candidate: [1.8.1 — Vanilla inventory navigation](RELEASE_NOTES_v1.8.1.md). Admin activation is required before gameplay.
+Current candidate: [1.9.0 — Profession & Reward Editor](RELEASE_NOTES_v1.9.0.md). Admin activation is required before gameplay.
+
+## Custom professions
+
+Use `/cjobsadmin custom` to create or edit a profession. Players see enabled professions in `/jobs custom`. See [editor and reward guide](RELEASE_NOTES_v1.9.0.md).
 
 ## Admin GUI
 After activation, use `/cdrjobsadmin` or `/cjobsadmin gui [player]` with `cdrjobs.admin`. The console retains text commands. See [activation and upgrade instructions](RELEASE_NOTES_v1.7.1.md).

@@ -61,6 +61,12 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(Colors.color(plugin.prefix() + plugin.message("no-permission")));
             return true;
         }
+        if (args.length > 0 && (args[0].equalsIgnoreCase("custom") || args[0].equalsIgnoreCase("input"))) {
+            if (!(sender instanceof Player p)) { sender.sendMessage("Player only"); return true; }
+            if (args[0].equalsIgnoreCase("custom")) plugin.openCustom(p,true);
+            else plugin.customInput(p,String.join(" ", Arrays.copyOfRange(args,1,args.length)));
+            return true;
+        }
         if (args.length == 0 || args[0].equalsIgnoreCase("gui")) {
             if (!(sender instanceof Player player)) { sendUsage(sender); return true; }
             if (args.length <= 1) menu.open(player);
@@ -404,9 +410,10 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
     @Override
     public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                                  @NotNull String alias, @NotNull String[] args) {
-        List<String> root = List.of("gui","diagnose","inspect","hunterdebug","resonancedebug","reload","export","addxp","setlevel",
+        List<String> root = List.of("custom","gui","diagnose","inspect","hunterdebug","resonancedebug","reload","export","addxp","setlevel",
                 "addessence","setessence","addmasteryxp","setmastery","reset","resetjob","resettrial","resetcooldown","forcerespec");
         if (args.length == 1) return filter(root, args[0]);
+        if (args.length >= 2 && List.of("custom","input").contains(args[0].toLowerCase(Locale.ROOT))) return List.of();
         if (args.length == 2 && !List.of("diagnose","reload").contains(args[0].toLowerCase(Locale.ROOT))) {
             List<String> names = new ArrayList<>();
             Bukkit.getOnlinePlayers().forEach(p -> names.add(p.getName()));
