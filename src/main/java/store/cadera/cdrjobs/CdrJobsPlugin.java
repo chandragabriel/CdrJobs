@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.logging.Level;
 
 public final class CdrJobsPlugin extends JavaPlugin {
+    private store.cadera.cdrjobs.gui.AdminMenu adminMenu;
     private LicenseGate activation;
     private FileConfiguration messages;
     private Database database;
@@ -112,6 +113,7 @@ public final class CdrJobsPlugin extends JavaPlugin {
                 farmer, hunter, lumberjack, fisher, leaderboardService, mastery, contracts, resonance);
         LivingJobsCommand playerCommand = new LivingJobsCommand(jobsCommand, livingProfessions);
         AdminCommand adminCommand = new AdminCommand(this, database, professionStore, progression, hunter, rebirth, mastery, resonance);
+        adminMenu = adminCommand.menu();
         registerCommand("cdrjobs", playerCommand, playerCommand);
         registerCommand("cdrjobsadmin", adminCommand, adminCommand);
 
@@ -122,6 +124,7 @@ public final class CdrJobsPlugin extends JavaPlugin {
         fisherListener = new FisherListener(this, progression, fisher, levelService);
 
         for (var listener : List.of(
+                adminMenu,
                 minerListener,
                 farmerListener,
                 hunterListener,
@@ -145,6 +148,7 @@ public final class CdrJobsPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (activation != null) activation.close();
+        if (adminMenu != null) adminMenu.closeAll();
         if (api != null) getServer().getServicesManager().unregister(CdrJobsAPI.class, api);
         api = null;
         try { if (rebirthStore != null) rebirthStore.close(); }

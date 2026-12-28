@@ -3,7 +3,10 @@
 **Choose Your Path, Shape Your Fate.**
 
 Standalone fantasy profession progression for Paper 1.21.x.
-Current candidate: [1.7.1 — Cadera Connect](RELEASE_NOTES_v1.7.1.md). Admin activation is required before gameplay.
+Current candidate: [1.8.0 — Admin GUI](RELEASE_NOTES_v1.8.0.md). Admin activation is required before gameplay.
+
+## Admin GUI
+After activation, use `/cdrjobsadmin` or `/cjobsadmin gui [player]` with `cdrjobs.admin`. The console retains text commands. See [activation and upgrade instructions](RELEASE_NOTES_v1.7.1.md).
 
 ## Five Paths
 - ⛏ Runebound Delver — Miner

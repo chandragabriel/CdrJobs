@@ -1,6 +1,7 @@
 package store.cadera.cdrjobs.command;
 
 import org.bukkit.Bukkit;
+import store.cadera.cdrjobs.gui.AdminMenu;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -25,6 +26,10 @@ import java.time.Instant;
 import java.util.*;
 
 public final class AdminCommand implements CommandExecutor, TabCompleter {
+    private final AdminMenu menu;
+
+    public AdminMenu menu() { return menu; }
+
     private static final int EXPECTED_SCHEMA = 9;
     private final CdrJobsPlugin plugin;
     private final Database database;
@@ -46,6 +51,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         this.rebirth = rebirth;
         this.mastery = mastery;
         this.resonance = resonance;
+        this.menu = new AdminMenu(plugin, this, database, mastery);
     }
 
     @Override
@@ -55,7 +61,13 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(Colors.color(plugin.prefix() + plugin.message("no-permission")));
             return true;
         }
-        if (args.length == 0) { sendUsage(sender); return true; }
+        if (args.length == 0 || args[0].equalsIgnoreCase("gui")) {
+            if (!(sender instanceof Player player)) { sendUsage(sender); return true; }
+            if (args.length <= 1) menu.open(player);
+            else if (args.length == 2) menu.profile(player, Bukkit.getPlayerExact(args[1]), 0);
+            else sender.sendMessage("§e/cdrjobsadmin gui [pemain]");
+            return true;
+        }
         return switch (args[0].toLowerCase(Locale.ROOT)) {
             case "diagnose" -> handleDiagnose(sender, args);
             case "inspect" -> handleInspect(sender, args);
@@ -392,7 +404,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
     @Override
     public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                                  @NotNull String alias, @NotNull String[] args) {
-        List<String> root = List.of("diagnose","inspect","hunterdebug","resonancedebug","reload","export","addxp","setlevel",
+        List<String> root = List.of("gui","diagnose","inspect","hunterdebug","resonancedebug","reload","export","addxp","setlevel",
                 "addessence","setessence","addmasteryxp","setmastery","reset","resetjob","resettrial","resetcooldown","forcerespec");
         if (args.length == 1) return filter(root, args[0]);
         if (args.length == 2 && !List.of("diagnose","reload").contains(args[0].toLowerCase(Locale.ROOT))) {
