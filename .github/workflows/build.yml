@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   build:
@@ -23,9 +24,15 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          server-id: aruapi
+          server-username: ARU_PACKAGES_USER
+          server-password: ARU_PACKAGES_TOKEN
 
       - name: Verify
-        run: mvn -B clean verify
+        env:
+          ARU_PACKAGES_USER: ${{ secrets.ARU_PACKAGES_USER || github.actor }}
+          ARU_PACKAGES_TOKEN: ${{ secrets.ARU_PACKAGES_TOKEN || github.token }}
+        run: mvn -B -ntp clean verify
 
       - name: Verify production JAR
         shell: bash
@@ -37,6 +44,10 @@ jobs:
           test -f "$JAR"
           unzip -p "$JAR" plugin.yml | grep -Eq "^version: '?${VERSION}'?$"
           test -f "RELEASE_NOTES_v${VERSION}.md"
+          unzip -Z1 "$JAR" > "$RUNNER_TEMP/jobs-entries"
+          for cls in libs/aruapi/AruRuntime libs/aruapi/paper/AruPlugin license/LicenseGate license/Lease; do
+            grep -Fxq "store/cadera/cdrjobs/$cls.class" "$RUNNER_TEMP/jobs-entries"
+          done
           sha256sum "$JAR"
 
       - name: Upload plugin jar
