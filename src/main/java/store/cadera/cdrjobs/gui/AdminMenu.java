@@ -36,15 +36,19 @@ public final class AdminMenu implements Listener {
         boolean pending;
 
         Page(Player owner, String title, Runnable back) {
+            this(owner, title, back, 54);
+        }
+
+        Page(Player owner, String title, Runnable back, int size) {
             this.owner = owner;
-            inventory = Bukkit.createInventory(this, 54, "§8Jobs §3› §8" + title);
-            for (int slot = 0; slot < 54; slot++) {
-                if (slot < 9 || slot >= 45 || slot % 9 == 0 || slot % 9 == 8)
+            inventory = Bukkit.createInventory(this, size, "§8Jobs §3› §8" + title);
+            for (int slot = 0; slot < size; slot++) {
+                if (slot < 9 || slot >= size - 9 || slot % 9 == 0 || slot % 9 == 8)
                     put(slot, Material.GRAY_STAINED_GLASS_PANE, " ", null);
             }
             put(4, Material.NETHER_STAR, "§b" + title, null, "§7CdrJobs §8• §fAdministrasi");
-            if (back != null) put(45, Material.ARROW, "§eKembali", back);
-            put(53, Material.BARRIER, "§cTutup", owner::closeInventory);
+            if (back != null) put(size - 9, Material.ARROW, "§eKembali", back);
+            put(size - 1, Material.BARRIER, "§cTutup", owner::closeInventory);
         }
 
         public Inventory getInventory() { return inventory; }
@@ -96,15 +100,19 @@ public final class AdminMenu implements Listener {
 
     public void open(Player p) {
         if (!p.hasPermission("cdrjobs.admin")) return;
-        Page page = new Page(p, "Panel admin", null);
-        page.put(20, Material.PLAYER_HEAD, "§bKelola pemain", () -> players(p, 0),
+        Page page = new Page(p, "Panel admin", null, 27);
+        page.put(10, Material.PLAYER_HEAD, "§bKelola pemain", () -> players(p, 0),
                 "§7Pilih pemain online atau gunakan", "§f/cjobsadmin gui <nama>");
-        page.put(22, Material.COMPARATOR, "§bDiagnosis server", () -> execute(p, null, "diagnose"),
+        page.put(12, Material.COMPARATOR, "§bDiagnosis server", () -> execute(p, null, "diagnose"),
                 "§7Lihat hasil di chat.");
-        page.put(24, Material.REPEATER, "§eMuat ulang konfigurasi", () ->
+        page.put(14, Material.REPEATER, "§eMuat ulang konfigurasi", () ->
                 confirm(p, null, "Muat ulang", "§7Baca ulang konfigurasi dari disk.", () -> open(p), "reload"));
-        page.put(31, Material.EMERALD, "§aCadera Connect aktif", null,
+        page.put(16, Material.EMERALD, "§aCadera Connect aktif", null,
                 "§7Versi §f" + plugin.getPluginMeta().getVersion(), "§7Penyimpanan §fSQLite");
+        page.put(22, Material.BOOK, "§bPanduan admin", null,
+                "§7Klik kepala untuk memilih pemain.",
+                "§7Buka profesi untuk mengatur progres.",
+                "§7Periksa target sebelum konfirmasi.");
         page.show();
     }
 

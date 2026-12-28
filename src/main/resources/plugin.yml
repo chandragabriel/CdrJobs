@@ -1,5 +1,5 @@
 name: CdrJobs
-version: '1.8.0'
+version: '1.8.1'
 main: store.cadera.cdrjobs.CdrJobsPlugin
 api-version: '1.21'
 author: CADERA
