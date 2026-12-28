@@ -153,7 +153,7 @@ public final class Specializations implements Listener {
             boolean eligible=level>=required && !selected && left==0;
             String status=level<required ? "§cButuh level "+required : selected ? "§aAktif" :
                     left>0 ? "§eGanti dalam "+duration(left) : "§eKlik untuk memilih";
-            page.button(slot,path.icon(),(selected?"§a✓ ":"§b")+path.label,
+            page.button(slot,path.icon,(selected?"§a✓ ":"§b")+path.label,
                     eligible ? ()->confirm(p,path,state) : null,"§f"+path.condition,
                     "§a+"+rates.get(path)+"% XP profesi",
                     interval==0 ? "§7Bonus berkala nonaktif" : "§7Bonus dua kali lipat tiap "+interval+" aksi cocok",
@@ -172,7 +172,7 @@ public final class Specializations implements Listener {
 
     private void confirm(Player p, Path path, PathStore.Choice expected) {
         var page=new View(p,"Konfirmasi",()->open(p,path.job));
-        page.button(13,path.icon(),"§b"+path.label,null,"§f"+path.condition,"§7Jeda ganti "+duration(waitMillis),
+        page.button(13,path.icon,"§b"+path.label,null,"§f"+path.condition,"§7Jeda ganti "+duration(waitMillis),
                 "§ePilihan hanya untuk "+path.job.name());
         page.button(11,Material.RED_CONCRETE,"§cBatal",()->open(p,path.job));
         page.button(15,Material.LIME_CONCRETE,"§aPilih "+path.label,()->{
