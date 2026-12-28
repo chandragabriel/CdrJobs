@@ -3,7 +3,7 @@
 **Choose Your Path, Shape Your Fate.**
 
 Standalone fantasy profession progression for Paper 1.21.x.
-Current candidate: `v1.7.0 — Living Professions`.
+Current candidate: [1.7.1 — Cadera Connect](RELEASE_NOTES_v1.7.1.md). Admin activation is required before gameplay.
 
 ## Five Paths
 - ⛏ Runebound Delver — Miner

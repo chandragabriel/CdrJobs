@@ -1,0 +1,226 @@
+package store.cadera.cdrjobs.license;
+
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.*;
+import java.net.URI;
+import java.net.http.*;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.time.*;
+import java.util.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+public final class LicenseGate {
+    private static final URI API = URI.create("https://cadera.site/api/licenses/cdrjobs");
+    private final JavaPlugin plugin;
+    private final Path dir;
+    private final Runnable start;
+    private volatile boolean closed;
+    private boolean running;
+    private long validUntil;
+    private String installation;
+    private String key;
+
+    private volatile boolean pairing;
+    private volatile long expires;
+    private volatile String code;
+    private org.bukkit.command.CommandSender viewer;
+    private final String version;
+
+    private static String randomHex(int length) {
+        byte[] bytes = new byte[length];
+        new java.security.SecureRandom().nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
+    }
+
+    private void showCode() {
+        if (viewer == null || !viewer.hasPermission("cdrjobs.admin") || code == null || expires <= now()) return;
+        String formatted = code.substring(0,4)+"-"+code.substring(4,8)+"-"+code.substring(8);
+        viewer.sendMessage("Cadera Connect | "+formatted+" | "+(expires-now())+" detik tersisa");
+        viewer.sendMessage("https://cadera.site/dashboard → Plugin Saya → pilih server. Jangan bagikan kode.");
+    }
+
+    private void standby() {
+        viewer = null;
+        plugin.getLogger().info("Menunggu Cadera Connect. Jalankan /cdrjobsadmin activate sebagai admin.");
+    }
+
+    private boolean command(org.bukkit.command.CommandSender sender, String[] args) {
+        if (!sender.hasPermission("cdrjobs.admin")) {
+            sender.sendMessage("CdrJobs belum aktif.");
+            return true;
+        }
+        if (args.length != 1 || !args[0].equalsIgnoreCase("activate")) {
+            sender.sendMessage("Belum aktif. Gunakan /cdrjobsadmin activate.");
+            return true;
+        }
+        viewer = sender;
+        if (pairing) {
+            if (expires > now()) showCode();
+            else sender.sendMessage("Meminta kode dari Cadera…");
+            return true;
+        }
+        if (key != null && !key.isEmpty()) {
+            sender.sendMessage("Memeriksa aktivasi tersimpan. Coba lagi sebentar.");
+            return true;
+        }
+        key = "CJB1-" + randomHex(32);
+        try { Files.writeString(dir.resolve("connect.key"),key); }
+        catch (IOException ex) { key = ""; sender.sendMessage("Gagal menyimpan identitas Connect."); return true; }
+        pairing = true;
+        sender.sendMessage("Meminta kode dari Cadera…");
+        check();
+        return true;
+    }
+
+    public LicenseGate(JavaPlugin plugin, Runnable start) {
+        this.plugin = plugin;
+        this.version = plugin.getPluginMeta().getVersion();
+        this.start = start;
+        dir = plugin.getDataFolder().toPath().resolve("activation");
+    }
+
+    public void close() { closed = true; viewer = null; }
+
+    public void begin() {
+        try {
+            key = "";
+            Files.createDirectories(dir);
+            Path file = dir.resolve("installation");
+            if (!Files.exists(file)) Files.writeString(file, UUID.randomUUID().toString(), StandardOpenOption.CREATE_NEW);
+            installation = UUID.fromString(Files.readString(file).trim()).toString();
+        } catch (Exception ex) {
+            stop("Periksa folder activation dan identitas instalasi.");
+            return;
+        }
+        plugin.getCommand("cdrjobsadmin").setExecutor((sender, cmd, label, args) -> command(sender,args));
+        plugin.getCommand("cdrjobs").setExecutor((sender, cmd, label, args) -> {
+            sender.sendMessage("CdrJobs menunggu aktivasi admin.");
+            return true;
+        });
+        {
+            try {
+                Path saved = dir.resolve("connect.key");
+                if (Files.exists(saved)) key = Files.readString(saved).trim();
+                if (!key.isEmpty() && !key.matches("CJB1-[0-9a-f]{64}")) throw new IOException();
+            } catch (IOException ex) { stop("Gagal membaca identitas Connect."); return; }
+        }
+        if (key.isEmpty()) standby();
+        else check();
+        plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+            if (!closed && running && now() >= validUntil) stop("Masa aktivasi habis. Cek koneksi dan lisensi.");
+        }, 20L, 20L);
+    }
+
+    private void stop(String reason) {
+        plugin.getLogger().severe(reason);
+        plugin.getServer().getPluginManager().disablePlugin(plugin);
+    }
+
+    private void check() {
+        if (closed) return;
+        var scheduler = plugin.getServer().getScheduler();
+        scheduler.runTaskAsynchronously(plugin, () -> {
+            boolean rotate = pairing && now() >= expires;
+            Result result = request(rotate);
+            if (closed) return;
+            scheduler.runTask(plugin, () -> {
+                if (closed) return;
+                if (result.offline && running && now() < validUntil) {
+                    plugin.getLogger().warning("Cadera offline. Izin aktif hingga " + Instant.ofEpochSecond(validUntil));
+                    scheduler.runTaskLater(plugin, this::check, 3600L);
+                    return;
+                }
+                if (result.end <= now()) {
+                    if (!running) {
+                        if (pairing && result.end == -1) {
+                            if (rotate) showCode();
+                            scheduler.runTaskLater(plugin,this::check,100L);
+                        } else if (result.end == -2) {
+                            pairing = false;
+                            expires = 0;
+                            key = "";
+                            try { Files.deleteIfExists(dir.resolve("connect.key")); }
+                            catch (IOException ex) { stop("Gagal melepas identitas Connect."); return; }
+                            standby();
+                        } else {
+                            if (viewer != null) viewer.sendMessage("Connect belum tersedia. Mencoba lagi dalam 30 detik.");
+                            scheduler.runTaskLater(plugin,this::check,600L);
+                        }
+                        return;
+                    }
+                    stop(result.message);
+                    return;
+                }
+                pairing = false;
+                code = null;
+                if (viewer != null) viewer.sendMessage("CdrJobs terhubung ke Cadera Connect.");
+                viewer = null;
+                validUntil = result.end;
+                if (!running) {
+                    running = true;
+                    try { start.run(); }
+                    catch (RuntimeException | LinkageError error) {
+                        plugin.getLogger().log(java.util.logging.Level.SEVERE, "Startup gagal", error);
+                        stop("CdrJobs dihentikan.");
+                        return;
+                    }
+                }
+                if (!closed) scheduler.runTaskLater(plugin, this::check, 20L * Math.min(900L, Math.max(1L, validUntil - now())));
+            });
+        });
+    }
+
+    private record Result(long end, boolean offline, String message) {}
+    private static long now() { return Instant.now().getEpochSecond(); }
+
+    private Result request(boolean rotate) {
+
+        try {
+            String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(UTF_8)));
+            String nonce = UUID.randomUUID().toString().replace("-", "");
+            String json = "{\"key\":\"" + key + "\",\"installation\":\"" + installation
+                    + "\",\"nonce\":\"" + nonce + "\",\"version\":\"" + version + "\"}";
+            String pub;
+            String token;
+            try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build()) {
+                pub = send(client, HttpRequest.newBuilder(API).GET());
+                if (rotate) {
+                    String next = randomHex(6).toUpperCase(Locale.ROOT);
+                    String body = json.substring(0,json.length()-1)+",\"action\":\"pair\",\"code\":\""+next+"\"}";
+                    long deadline = now()+900;
+                    String result = send(client,HttpRequest.newBuilder(API).header("Content-Type","application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body)));
+                    if (result.equals("pending")) {
+                        code = next;
+                        expires = deadline;
+                        return new Result(-1,false,"");
+                    }
+                }
+                token = send(client, HttpRequest.newBuilder(API).header("Content-Type","application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(json)));
+            } catch (IOException unavailable) {
+                return new Result(0,true,"Cadera sementara tidak terjangkau.");
+            }
+            if (token.equals("denied")) {
+
+                return new Result(pairing && !rotate ? -1 : -2,false,"Lisensi ditolak atau dilepas.");
+            }
+            long end = Lease.verify(token, pub, hash, installation, nonce, now());
+            return new Result(end,false,"");
+        } catch (Exception ex) {
+
+            return new Result(0,false,"Aktivasi gagal. Cek lisensi, instalasi, waktu server, dan versi JAR.");
+        }
+    }
+
+    private static String send(HttpClient client, HttpRequest.Builder builder) throws IOException, InterruptedException {
+        var response = client.send(builder.timeout(Duration.ofSeconds(7)).build(), HttpResponse.BodyHandlers.ofString(UTF_8));
+        int code = response.statusCode();
+        if (code == 429 || code >= 500) throw new IOException();
+        if (code == 403 && response.body().trim().equals("denied")) return "denied";
+        if (code != 200) throw new SecurityException();
+        return response.body().trim();
+    }
+}

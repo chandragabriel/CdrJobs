@@ -7,6 +7,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
+import store.cadera.cdrjobs.license.LicenseGate;
 import store.cadera.cdrjobs.api.CdrJobsAPI;
 import store.cadera.cdrjobs.command.AdminCommand;
 import store.cadera.cdrjobs.command.JobsCommand;
@@ -33,6 +34,7 @@ import java.util.Map;
 import java.util.logging.Level;
 
 public final class CdrJobsPlugin extends JavaPlugin {
+    private LicenseGate activation;
     private FileConfiguration messages;
     private Database database;
     private ProfessionStore professionStore;
@@ -49,6 +51,11 @@ public final class CdrJobsPlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        activation = new LicenseGate(this, this::startJobs);
+        activation.begin();
+    }
+
+    private void startJobs() {
         saveDefaultConfig();
         getConfig().options().copyDefaults(true);
         saveConfig();
@@ -137,6 +144,7 @@ public final class CdrJobsPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (activation != null) activation.close();
         if (api != null) getServer().getServicesManager().unregister(CdrJobsAPI.class, api);
         api = null;
         try { if (rebirthStore != null) rebirthStore.close(); }
@@ -158,7 +166,13 @@ public final class CdrJobsPlugin extends JavaPlugin {
                                  org.bukkit.command.TabCompleter completer) {
         PluginCommand command = getCommand(name);
         if (command == null) throw new IllegalStateException("Missing command " + name);
-        command.setExecutor(executor);
+        command.setExecutor((sender, cmd, label, args) -> {
+            if (name.equals("cdrjobsadmin") && args.length == 1 && args[0].equalsIgnoreCase("activate")) {
+                sender.sendMessage("CdrJobs sudah aktif melalui Cadera Connect.");
+                return true;
+            }
+            return executor.onCommand(sender, cmd, label, args);
+        });
         command.setTabCompleter(completer);
     }
 

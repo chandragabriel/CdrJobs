@@ -1,5 +1,5 @@
 name: CdrJobs
-version: '1.7.0'
+version: '1.7.1'
 main: store.cadera.cdrjobs.CdrJobsPlugin
 api-version: '1.21'
 author: CADERA
@@ -12,7 +12,7 @@ commands:
     usage: /cdrjobs
   cdrjobsadmin:
     aliases: [cjobsadmin]
-    description: CdrJobs administration and diagnostics.
+    description: CdrJobs activation, administration and diagnostics.
     permission: cdrjobs.admin
 permissions:
   cdrjobs.use:
