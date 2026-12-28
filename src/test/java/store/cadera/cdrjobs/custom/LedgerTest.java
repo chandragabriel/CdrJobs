@@ -35,6 +35,19 @@ public class LedgerTest {
             }
         } finally { Files.deleteIfExists(file); }
     }
+    @Test public void placingAgainAfterBreakingCannotLoopRewards() throws Exception {
+        try(var db=new Ledger("jdbc:sqlite::memory:")) {
+            assertTrue(db.mark("world:1"));
+            assertTrue(db.allowPlacement("world:1",now));
+            assertTrue(db.remove("world:1"));
+            assertTrue(db.mark("world:1"));
+            assertFalse(db.allowPlacement("world:1",now+60000));
+            assertTrue(db.allowPlacement("world:2",now+60000));
+            db.prune(now+3600000);
+            assertTrue(db.allowPlacement("world:1",now+3600000));
+            assertFalse(db.allowPlacement("world:2",now+3600000));
+        }
+    }
     @Test public void paysOnceOnCrossingAndSeparatesProfiles() throws Exception {
         try(var db=new Ledger("jdbc:sqlite::memory:")) {
             var c=db.claim(player,job,"KILL",now,1,325,100,5,9,100,3,10,true);

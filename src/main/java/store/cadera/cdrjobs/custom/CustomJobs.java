@@ -38,8 +38,11 @@ public final class CustomJobs implements Listener, AutoCloseable {
         editor = new Editor(this);
         Bukkit.getPluginManager().registerEvents(this,plugin);
         Bukkit.getPluginManager().registerEvents(editor,plugin);
-        Bukkit.getScheduler().runTaskTimer(plugin, () ->
-                batches.values().removeIf(b -> b.until < System.currentTimeMillis()),1200L,1200L);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            long now = System.currentTimeMillis();
+            batches.values().removeIf(batch -> batch.until < now);
+            try { ledger.prune(now); } catch (java.sql.SQLException ex) { plugin.getLogger().warning(ex.getMessage()); }
+        },1200L,1200L);
     }
 
     public void open(Player p, boolean admin) { editor.list(p,admin,0); }
@@ -115,13 +118,18 @@ public final class CustomJobs implements Listener, AutoCloseable {
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void place(BlockPlaceEvent e) throws java.sql.SQLException {
         if (!tracks(Activity.BREAK) && !tracks(Activity.PLACE)) return;
-        if (ledger.mark(pos(e.getBlockPlaced())))
+        String key = pos(e.getBlockPlaced());
+        if (ledger.mark(key) && tracks(Activity.PLACE) && ledger.allowPlacement(key,System.currentTimeMillis()))
             fire(e.getPlayer(),Activity.PLACE,e.getBlockPlaced().getType().name());
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void broken(BlockBreakEvent e) throws java.sql.SQLException {
         Block block = e.getBlock();
-        if (block.getBlockData() instanceof Ageable crop && crop.getAge()==crop.getMaximumAge())
+        if (tracks(Activity.HARVEST) && block.getBlockData() instanceof Ageable crop && crop.getAge()==crop.getMaximumAge()
+                && switch (block.getType()) {
+                    case WHEAT, CARROTS, POTATOES, BEETROOTS, NETHER_WART, COCOA, SWEET_BERRY_BUSH -> true;
+                    default -> false;
+                })
             fire(e.getPlayer(),Activity.HARVEST,block.getType().name());
         if (!tracks(Activity.BREAK) && !tracks(Activity.PLACE)) return;
         if (!ledger.remove(pos(block))) fire(e.getPlayer(),Activity.BREAK,block.getType().name());
@@ -151,6 +159,7 @@ public final class CustomJobs implements Listener, AutoCloseable {
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void craft(CraftItemEvent e) {
+        if (e.getAction()==InventoryAction.MOVE_TO_OTHER_INVENTORY && e.getWhoClicked().getInventory().firstEmpty()==-1) return;
         if (e.getWhoClicked() instanceof Player p && e.getAction()!=InventoryAction.NOTHING
                 && e.getAction()!=InventoryAction.UNKNOWN && e.getAction()!=InventoryAction.CLONE_STACK
                 && e.getCurrentItem()!=null && !e.getCurrentItem().getType().isAir())

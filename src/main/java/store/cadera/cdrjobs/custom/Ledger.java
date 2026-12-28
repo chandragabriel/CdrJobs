@@ -16,6 +16,8 @@ final class Ledger implements AutoCloseable {
             s.execute("PRAGMA synchronous=NORMAL");
             s.execute("CREATE TABLE IF NOT EXISTS progress(player TEXT,job TEXT,level INTEGER,xp INTEGER,day TEXT,actions INTEGER,paid INTEGER,PRIMARY KEY(player,job))");
             s.execute("CREATE TABLE IF NOT EXISTS cooldown(player TEXT,job TEXT,activity TEXT,until_ms INTEGER,PRIMARY KEY(player,job,activity))");
+            s.execute("CREATE TABLE IF NOT EXISTS recent_build(pos TEXT PRIMARY KEY,expires INTEGER NOT NULL)");
+            s.execute("CREATE INDEX IF NOT EXISTS build_expiry ON recent_build(expires)");
             s.execute("CREATE TABLE IF NOT EXISTS placed(pos TEXT PRIMARY KEY)");
         } catch (SQLException e) { db.close(); throw e; }
     }
@@ -69,6 +71,20 @@ final class Ledger implements AutoCloseable {
             db.rollback();
             throw failure;
         } finally { db.setAutoCommit(true); }
+    }
+
+    boolean allowPlacement(String pos, long now) throws SQLException {
+        try (var q = db.prepareStatement("INSERT INTO recent_build(pos,expires) VALUES(?,?) "
+                + "ON CONFLICT(pos) DO UPDATE SET expires=excluded.expires WHERE recent_build.expires<=?")) {
+            q.setString(1,pos); q.setLong(2,now + 3600000L); q.setLong(3,now);
+            return q.executeUpdate() == 1;
+        }
+    }
+
+    void prune(long now) throws SQLException {
+        try (var s = db.prepareStatement("DELETE FROM recent_build WHERE pos IN (SELECT pos FROM recent_build WHERE expires<=? LIMIT 1000)")) {
+            s.setLong(1,now); s.executeUpdate();
+        }
     }
 
     boolean mark(String pos) throws SQLException {

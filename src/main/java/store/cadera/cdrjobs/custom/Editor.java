@@ -252,7 +252,26 @@ final class Editor implements Listener {
             field(page,13,CHEST,"Item","reward.item","Contoh DIAMOND atau -",this::rewards);
             field(page,14,BUNDLE,"Jumlah","reward.count","1 hingga ukuran stack",this::rewards);
             field(page,15,AMETHYST_SHARD,"Fate Essence","reward.essence","0–100",this::rewards);
-            field(page,16,COMMAND_BLOCK,"Perintah / izin","reward.template","ID templat config.yml atau -",this::rewards);
+            page.put(16,COMMAND_BLOCK,"§bPerintah / izin",()->templates(0),
+                    "§7Templat "+y.getString("reward.template","–"),"§ePilih dari config.yml.");
+
+            page.show();
+        }
+        void templates(int requested){
+            var section=service.plugin.getConfig().getConfigurationSection("custom-reward-commands");
+            List<String> keys=section==null ? List.of() : section.getKeys(false).stream()
+                    .filter(k -> !service.template(k).isBlank()).sorted().toList();
+            int last=Math.max(0,(keys.size()-1)/28);
+            int index=Math.min(requested,last);
+            var page=new Page(p,true,"Templat "+(index+1)+"/"+(last+1),this::rewards);
+            for (int i=0;i<28 && i+index*28<keys.size();i++) {
+                String key=keys.get(index*28+i);
+                page.put(10+i+2*(i/7),PAPER,"§b"+key,()->{y.set("reward.template",key);rewards();});
+            }
+            if(keys.isEmpty())page.put(22,BOOK,"§eBelum ada templat",null,"§7Atur custom-reward-commands di config.yml.");
+            page.put(49,RED_DYE,"§cTanpa perintah",()->{y.set("reward.template",null);rewards();});
+            if(index>0)page.put(47,ARROW,"§eSebelumnya",()->templates(index-1));
+            if(index<last)page.put(51,ARROW,"§eBerikutnya",()->templates(index+1));
             page.show();
         }
         void limits(){
