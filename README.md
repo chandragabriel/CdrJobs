@@ -3,7 +3,18 @@
 **Choose Your Path, Shape Your Fate.**
 
 Standalone fantasy profession progression for Paper 1.21.x.
-Current candidate: `v1.7.0 — Living Professions`.
+Current candidate: [2.0.0 — Specializations](RELEASE_NOTES_v2.0.0.md). Admin activation is required before gameplay.
+
+## Specializations
+
+Use `/jobs spec [job]` to choose a passive specialization for each core profession. See [defaults and reset policy](RELEASE_NOTES_v2.0.0.md).
+
+## Custom professions
+
+Use `/cjobsadmin custom` to create or edit a profession. Players see enabled professions in `/jobs custom`. See [editor and reward guide](RELEASE_NOTES_v1.9.0.md).
+
+## Admin GUI
+After activation, use `/cdrjobsadmin` or `/cjobsadmin gui [player]` with `cdrjobs.admin`. The console retains text commands. See [activation and upgrade instructions](RELEASE_NOTES_v1.7.1.md).
 
 ## Five Paths
 - ⛏ Runebound Delver — Miner

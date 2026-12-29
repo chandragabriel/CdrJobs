@@ -7,6 +7,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
+import store.cadera.cdrjobs.license.LicenseGate;
 import store.cadera.cdrjobs.api.CdrJobsAPI;
 import store.cadera.cdrjobs.command.AdminCommand;
 import store.cadera.cdrjobs.command.JobsCommand;
@@ -33,6 +34,27 @@ import java.util.Map;
 import java.util.logging.Level;
 
 public final class CdrJobsPlugin extends JavaPlugin {
+    private store.cadera.cdrjobs.gui.AdminMenu adminMenu;
+    private store.cadera.cdrjobs.custom.CustomJobs custom;
+    private JobsMenu playerHome;
+    private Specializations specialization;
+    public Specializations specializations() { return specialization; }
+    private LicenseGate activation;
+
+    public void home(org.bukkit.entity.Player player, boolean admin) {
+        if (admin) adminMenu.open(player);
+        else if (player.hasPermission("cdrjobs.use")) playerHome.openMain(player);
+    }
+
+    public void openCustom(org.bukkit.entity.Player player, boolean admin) {
+        if (custom == null) player.sendMessage("§cProfesi tambahan tidak tersedia. Periksa log.");
+        else custom.open(player, admin);
+    }
+
+    public void customInput(org.bukkit.entity.Player player, String text) {
+        if (custom != null) custom.input(player, text);
+    }
+
     private FileConfiguration messages;
     private Database database;
     private ProfessionStore professionStore;
@@ -49,6 +71,11 @@ public final class CdrJobsPlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        activation = new LicenseGate(this, this::startJobs);
+        activation.begin();
+    }
+
+    private void startJobs() {
         saveDefaultConfig();
         getConfig().options().copyDefaults(true);
         saveConfig();
@@ -105,6 +132,12 @@ public final class CdrJobsPlugin extends JavaPlugin {
                 farmer, hunter, lumberjack, fisher, leaderboardService, mastery, contracts, resonance);
         LivingJobsCommand playerCommand = new LivingJobsCommand(jobsCommand, livingProfessions);
         AdminCommand adminCommand = new AdminCommand(this, database, professionStore, progression, hunter, rebirth, mastery, resonance);
+        adminMenu = adminCommand.menu();
+        playerHome = menu;
+        specialization = new Specializations(this,database,menu);
+        getServer().getPluginManager().registerEvents(specialization,this);
+        try { custom = new store.cadera.cdrjobs.custom.CustomJobs(this, database, vault); }
+        catch (Exception ex) { getLogger().log(Level.SEVERE,"Custom jobs disabled. Check professions directory.",ex); }
         registerCommand("cdrjobs", playerCommand, playerCommand);
         registerCommand("cdrjobsadmin", adminCommand, adminCommand);
 
@@ -115,6 +148,7 @@ public final class CdrJobsPlugin extends JavaPlugin {
         fisherListener = new FisherListener(this, progression, fisher, levelService);
 
         for (var listener : List.of(
+                adminMenu,
                 minerListener,
                 farmerListener,
                 hunterListener,
@@ -137,6 +171,10 @@ public final class CdrJobsPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (activation != null) activation.close();
+        if (specialization != null) specialization.close();
+        if (custom != null) custom.close();
+        if (adminMenu != null) adminMenu.closeAll();
         if (api != null) getServer().getServicesManager().unregister(CdrJobsAPI.class, api);
         api = null;
         try { if (rebirthStore != null) rebirthStore.close(); }
@@ -158,7 +196,13 @@ public final class CdrJobsPlugin extends JavaPlugin {
                                  org.bukkit.command.TabCompleter completer) {
         PluginCommand command = getCommand(name);
         if (command == null) throw new IllegalStateException("Missing command " + name);
-        command.setExecutor(executor);
+        command.setExecutor((sender, cmd, label, args) -> {
+            if (name.equals("cdrjobsadmin") && args.length == 1 && args[0].equalsIgnoreCase("activate")) {
+                sender.sendMessage("CdrJobs sudah aktif melalui Cadera Connect.");
+                return true;
+            }
+            return executor.onCommand(sender, cmd, label, args);
+        });
         command.setTabCompleter(completer);
     }
 
@@ -184,6 +228,8 @@ public final class CdrJobsPlugin extends JavaPlugin {
         loadMessages();
         ConfigValidator.validate(this);
         if (leaderboardService != null) leaderboardService.invalidateAll();
+        if (specialization != null) specialization.reload();
+        if (custom != null) custom.reload();
         if (minerListener != null) minerListener.refreshXpMap();
         if (farmerListener != null) farmerListener.refreshXpMap();
         if (hunterListener != null) hunterListener.refreshXpMap();

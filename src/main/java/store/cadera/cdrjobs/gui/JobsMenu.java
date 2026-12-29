@@ -34,6 +34,7 @@ public final class JobsMenu {
     public static final String FISHER_TITLE = ChatColor.BLUE + "Path • Fisher";
     public static final String FISHER_TRIALS_TITLE = ChatColor.DARK_AQUA + "Tidebound • Trials";
 
+    private final CdrJobsPlugin plugin;
     private final Database db;
     private final ProfessionStore store;
     private final LevelService levels;
@@ -49,6 +50,7 @@ public final class JobsMenu {
     public JobsMenu(CdrJobsPlugin plugin, Database db, ProfessionStore store, LevelService levels,
                     MinerTrialService mt, FarmerService farmer, HunterService hunter,
                     LumberjackService lumber, FisherService fisher, ProfileService profiles) {
+        this.plugin = plugin;
         this.db = db;
         this.store = store;
         this.levels = levels;
@@ -69,7 +71,7 @@ public final class JobsMenu {
         Inventory inv = Bukkit.createInventory(null, 27, MAIN_TITLE);
         inv.setItem(4, item(Material.NETHER_STAR, "§d✦ Fate Essence: " + db.getFateEssence(player.getUniqueId()),
                 List.of("§7Global untuk seluruh profession."), null, null));
-        int[] slots = {10, 12, 14, 16, 22};
+        int[] slots = {11, 12, 13, 14, 15};
         for (int i = 0; i < JobType.values().length; i++) {
             JobType job = JobType.values()[i];
             JobProgress progress = db.getProgress(player.getUniqueId(), job);
@@ -84,11 +86,15 @@ public final class JobsMenu {
                     "§7" + JobRanks.title(job, progress.level()),
                     "§fLevel: §b" + progress.level(),
                     "§fXP: §b" + (progress.level() >= levels.maxLevel() ? "MAX" : progress.xp() + "/" + levels.xpRequiredForNextLevel(progress.level())),
-                    "",
+                    xpBar(progress),
                     "§eKlik untuk Path of Ascension."
             ), action, null));
         }
-        inv.setItem(18, item(Material.RECOVERY_COMPASS, "§3✦ Adventurer Profile",
+        inv.setItem(20, item(Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE,"§6Spesialisasi",
+                List.of("§7Pilih satu jalur per profesi."), "open_specialization", null));
+        inv.setItem(24, item(Material.WRITABLE_BOOK, "§bProfesi tambahan",
+                List.of("§7Lihat aktivitas, progres dan hadiah."), "open_custom", null));
+        inv.setItem(22, item(Material.RECOVERY_COMPASS, "§3✦ Adventurer Profile",
                 List.of("§7Ringkasan seluruh Five Paths.", "§eKlik untuk membuka profile."), "open_profile", null));
         player.openInventory(inv);
     }
@@ -105,7 +111,7 @@ public final class JobsMenu {
                 "§fAwakened Paths: §6" + snapshot.awakenedJobs().size() + "§7/5"
         ), null, null));
 
-        int[] slots = {10, 12, 14, 16, 22};
+        int[] slots = {11, 12, 13, 14, 15};
         for (int i = 0; i < JobType.values().length; i++) {
             JobType job = JobType.values()[i];
             JobProgress progress = snapshot.progress().get(job);
@@ -121,6 +127,8 @@ public final class JobsMenu {
             lore.add("§7" + JobRanks.title(job, progress.level()));
             lore.add("§fLevel: §b" + progress.level());
             lore.add("§fXP: §b" + (progress.level() >= levels.maxLevel() ? "MAX" : progress.xp() + "/" + levels.xpRequiredForNextLevel(progress.level())));
+            lore.add(xpBar(progress));
+            lore.add("§7Spesialisasi: §6" + plugin.specializations().label(target.getUniqueId(),job));
             lore.add("§f" + activityName + ": §e" + activity);
             if (job == JobType.HUNTER) {
                 lore.add("§7Mob: §f" + store.getCounter(target.getUniqueId(), JobType.HUNTER.name(), "mob_kills")
@@ -143,23 +151,170 @@ public final class JobsMenu {
     }
 
     public void openMiner(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 54, MINER_TITLE); header(inv,p,JobType.MINER,Material.DIAMOND_PICKAXE);
-        int[] slots={10,19,21,23,28,30,49}; MinerSkill[] skills={MinerSkill.STONEWHISPER,MinerSkill.RUNEBREAKER,MinerSkill.DEEPBORN,MinerSkill.RUNIC_SURGE,MinerSkill.GEMSEEKER,MinerSkill.ECHO_OF_DEPTH,MinerSkill.HEART_OF_MOUNTAIN};
-        for(int i=0;i<skills.length;i++){MinerSkill x=skills[i];int r=db.getSkillRank(p.getUniqueId(),x);List<String> l=lore(x.description(),r,x.maxRank(),x.requiredLevel(),x.essenceCost());if(x.prerequisite()!=null)l.add("§7Requires "+x.prerequisite().displayName()+" "+x.prerequisiteRank());if(x==MinerSkill.RUNIC_SURGE)l.add((mt.isStoneComplete(p)?"§a":"§c")+"Trial of Stone");if(x==MinerSkill.HEART_OF_MOUNTAIN)l.add((mt.isDeepComplete(p)?"§a":"§c")+"Trial of the Deep");inv.setItem(slots[i],item(x.icon(),"§b✦ "+x.displayName(),l,"upgrade_miner_skill",x.name()));}
-        inv.setItem(45,item(Material.ECHO_SHARD,"§d✦ Trials",List.of("§eLihat progress"),"open_miner_trials",null));inv.setItem(53,back("back_main"));p.openInventory(inv);
+        var nodes = new ArrayList<Node>();
+        for (MinerSkill skill : MinerSkill.values()) {
+            nodes.add(new Node(skill.name(), skill.displayName(), skill.icon(), skill.description(),
+                    db.getSkillRank(p.getUniqueId(), skill), skill.maxRank(), skill.requiredLevel(),
+                    skill.essenceCost(), skill.prerequisite() == null ? -1 : skill.prerequisite().ordinal(),
+                    skill.prerequisiteRank()));
+        }
+        tree(p, JobType.MINER, MINER_TITLE, nodes, "upgrade_miner_skill",
+                new Trial("Trial of Stone", mt.isStoneComplete(p)), new Trial("Trial of the Deep", mt.isDeepComplete(p)),
+                item(Material.ECHO_SHARD,"§d✦ Trials",List.of("§eLihat progress"),"open_miner_trials",null));
     }
+
     public void openTrials(Player p){Inventory inv=Bukkit.createInventory(null,27,TRIALS_TITLE);MinerTrialProgress x=mt.progress(p);inv.setItem(11,item(Material.IRON_PICKAXE,"§b✦ Trial of Stone",List.of("§fOres: "+x.totalOres()+"/"+mt.stoneTarget(),x.stoneComplete()?"§a✓ COMPLETED":"§eRunic Surge gate"),null,null));inv.setItem(15,item(Material.SCULK_CATALYST,"§5✦ Trial of the Deep",List.of("§fDeep: "+x.deepOres()+"/"+mt.deepTarget(),"§fRare: "+x.rareOres()+"/"+mt.rareTarget(),"§fDebris: "+x.ancientDebris()+"/"+mt.ancientTarget(),x.deepComplete()?"§a✓ COMPLETED":"§eAwakening gate"),null,null));inv.setItem(22,back("back_miner"));p.openInventory(inv);}
-    public void openFarmer(Player p){Inventory inv=Bukkit.createInventory(null,54,FARMER_TITLE);header(inv,p,JobType.FARMER,Material.GOLDEN_HOE);int[]s={10,19,21,23,28,30,49};FarmerSkill[]a=FarmerSkill.values();for(int i=0;i<a.length;i++){FarmerSkill x=a[i];int r=store.getSkillRank(p.getUniqueId(),x.key());List<String>l=lore(x.description(),r,x.maxRank(),x.requiredLevel(),x.essenceCost());if(x.prerequisite()!=null)l.add("§7Requires "+x.prerequisite().displayName()+" "+x.prerequisiteRank());if(x==FarmerSkill.VERDANT_BLOOM)l.add((farmer.seedTrialComplete(p)?"§a":"§c")+"Trial of Seed");if(x==FarmerSkill.VERDANT_DOMINION)l.add((farmer.gaiaTrialComplete(p)?"§a":"§c")+"Trial of Gaia");inv.setItem(s[i],item(x.icon(),"§a✦ "+x.displayName(),l,"upgrade_farmer_skill",x.name()));}inv.setItem(45,item(Material.FLOWERING_AZALEA,"§a✦ Trials",List.of("§eLihat progress"),"open_farmer_trials",null));inv.setItem(53,back("back_main"));p.openInventory(inv);}
+    public void openFarmer(Player p) {
+        var nodes = new ArrayList<Node>();
+        for (FarmerSkill skill : FarmerSkill.values()) {
+            nodes.add(new Node(skill.name(), skill.displayName(), skill.icon(), skill.description(),
+                    store.getSkillRank(p.getUniqueId(), skill.key()), skill.maxRank(), skill.requiredLevel(),
+                    skill.essenceCost(), skill.prerequisite() == null ? -1 : skill.prerequisite().ordinal(),
+                    skill.prerequisiteRank()));
+        }
+        tree(p, JobType.FARMER, FARMER_TITLE, nodes, "upgrade_farmer_skill",
+                new Trial("Trial of Seed", farmer.seedTrialComplete(p)), new Trial("Trial of Gaia", farmer.gaiaTrialComplete(p)),
+                item(Material.FLOWERING_AZALEA,"§a✦ Trials",List.of("§eLihat progress"),"open_farmer_trials",null));
+    }
+
     public void openFarmerTrials(Player p){Inventory inv=Bukkit.createInventory(null,27,FARMER_TRIALS_TITLE);inv.setItem(11,item(Material.WHEAT,"§a✦ Trial of Seed",List.of("§fHarvests: "+farmer.harvests(p)+"/"+farmer.seedTarget(),farmer.seedTrialComplete(p)?"§a✓ COMPLETED":"§eVerdant Bloom gate"),null,null));inv.setItem(15,item(Material.ENCHANTED_GOLDEN_APPLE,"§2✦ Trial of Gaia",List.of("§fHarvests: "+farmer.harvests(p)+"/"+farmer.gaiaHarvestTarget(),"§fRare: "+farmer.rareHarvests(p)+"/"+farmer.gaiaRareTarget(),farmer.gaiaTrialComplete(p)?"§a✓ COMPLETED":"§eAwakening gate"),null,null));inv.setItem(22,back("back_farmer"));p.openInventory(inv);}
-    public void openHunter(Player p){Inventory inv=Bukkit.createInventory(null,54,HUNTER_TITLE);header(inv,p,JobType.HUNTER,Material.IRON_SWORD);int[]s={10,19,21,23,28,30,49};HunterSkill[]a=HunterSkill.values();for(int i=0;i<a.length;i++){HunterSkill x=a[i];int r=store.getSkillRank(p.getUniqueId(),x.key());List<String>l=lore(x.description(),r,x.maxRank(),x.requiredLevel(),x.essenceCost());if(x.prerequisite()!=null)l.add("§7Requires "+x.prerequisite().displayName()+" "+x.prerequisiteRank());if(x==HunterSkill.CRIMSON_HUNT)l.add((hunter.fangComplete(p)?"§a":"§c")+"Trial of Fang");if(x==HunterSkill.APEX_PREDATOR)l.add((hunter.moonComplete(p)?"§a":"§c")+"Trial of Crimson Moon");inv.setItem(s[i],item(x.icon(),"§c✦ "+x.displayName(),l,"upgrade_hunter_skill",x.name()));}inv.setItem(45,item(Material.WITHER_SKELETON_SKULL,"§c✦ Trials",List.of("§eLihat progress"),"open_hunter_trials",null));inv.setItem(53,back("back_main"));p.openInventory(inv);}
+    public void openHunter(Player p) {
+        var nodes = new ArrayList<Node>();
+        for (HunterSkill skill : HunterSkill.values()) {
+            nodes.add(new Node(skill.name(), skill.displayName(), skill.icon(), skill.description(),
+                    store.getSkillRank(p.getUniqueId(), skill.key()), skill.maxRank(), skill.requiredLevel(),
+                    skill.essenceCost(), skill.prerequisite() == null ? -1 : skill.prerequisite().ordinal(),
+                    skill.prerequisiteRank()));
+        }
+        tree(p, JobType.HUNTER, HUNTER_TITLE, nodes, "upgrade_hunter_skill",
+                new Trial("Trial of Fang", hunter.fangComplete(p)), new Trial("Trial of Crimson Moon", hunter.moonComplete(p)),
+                item(Material.WITHER_SKELETON_SKULL,"§c✦ Trials",List.of("§eLihat progress"),"open_hunter_trials",null));
+    }
+
     public void openHunterTrials(Player p){Inventory inv=Bukkit.createInventory(null,27,HUNTER_TRIALS_TITLE);inv.setItem(11,item(Material.BONE,"§c✦ Trial of Fang",List.of("§fKills: "+hunter.kills(p)+"/"+hunter.fangTarget(),hunter.fangComplete(p)?"§a✓ COMPLETED":"§eCrimson Hunt gate"),null,null));inv.setItem(15,item(Material.ECHO_SHARD,"§4✦ Crimson Moon",List.of("§fKills: "+hunter.kills(p)+"/"+hunter.moonKillTarget(),"§fNight: "+hunter.nightKills(p)+"/"+hunter.moonNightTarget(),"§fDangerous: "+hunter.dangerousKills(p)+"/"+hunter.moonDangerTarget(),hunter.moonComplete(p)?"§a✓ COMPLETED":"§eAwakening gate"),null,null));inv.setItem(22,back("back_hunter"));p.openInventory(inv);}
-    public void openLumber(Player p){Inventory inv=Bukkit.createInventory(null,54,LUMBER_TITLE);header(inv,p,JobType.LUMBERJACK,Material.IRON_AXE);int[]s={10,19,21,23,28,30,49};LumberjackSkill[]a=LumberjackSkill.values();for(int i=0;i<a.length;i++){LumberjackSkill x=a[i];int r=store.getSkillRank(p.getUniqueId(),x.key());List<String>l=lore(x.description(),r,x.maxRank(),x.requiredLevel(),x.essenceCost());if(x.prerequisite()!=null)l.add("§7Requires "+x.prerequisite().displayName()+" "+x.prerequisiteRank());if(x==LumberjackSkill.GROVE_RHYTHM)l.add((lumber.timberComplete(p)?"§a":"§c")+"Trial of Timber");if(x==LumberjackSkill.OATH_YGGDRASIL)l.add((lumber.groveComplete(p)?"§a":"§c")+"Trial of Ancient Grove");inv.setItem(s[i],item(x.icon(),"§6✦ "+x.displayName(),l,"upgrade_lumber_skill",x.name()));}inv.setItem(45,item(Material.OAK_SAPLING,"§6✦ Trials",List.of("§eLihat progress"),"open_lumber_trials",null));inv.setItem(53,back("back_main"));p.openInventory(inv);}
+    public void openLumber(Player p) {
+        var nodes = new ArrayList<Node>();
+        for (LumberjackSkill skill : LumberjackSkill.values()) {
+            nodes.add(new Node(skill.name(), skill.displayName(), skill.icon(), skill.description(),
+                    store.getSkillRank(p.getUniqueId(), skill.key()), skill.maxRank(), skill.requiredLevel(),
+                    skill.essenceCost(), skill.prerequisite() == null ? -1 : skill.prerequisite().ordinal(),
+                    skill.prerequisiteRank()));
+        }
+        tree(p, JobType.LUMBERJACK, LUMBER_TITLE, nodes, "upgrade_lumber_skill",
+                new Trial("Trial of Timber", lumber.timberComplete(p)), new Trial("Trial of Ancient Grove", lumber.groveComplete(p)),
+                item(Material.OAK_SAPLING,"§6✦ Trials",List.of("§eLihat progress"),"open_lumber_trials",null));
+    }
+
     public void openLumberTrials(Player p){Inventory inv=Bukkit.createInventory(null,27,LUMBER_TRIALS_TITLE);inv.setItem(11,item(Material.OAK_LOG,"§6✦ Trial of Timber",List.of("§fNatural logs: "+lumber.logs(p)+"/"+lumber.timberTarget(),lumber.timberComplete(p)?"§a✓ COMPLETED":"§eGrove Rhythm gate"),null,null));inv.setItem(15,item(Material.TOTEM_OF_UNDYING,"§2✦ Ancient Grove",List.of("§fLogs: "+lumber.logs(p)+"/"+lumber.groveLogTarget(),"§fElder: "+lumber.elderLogs(p)+"/"+lumber.groveElderTarget(),lumber.groveComplete(p)?"§a✓ COMPLETED":"§eAwakening gate"),null,null));inv.setItem(22,back("back_lumber"));p.openInventory(inv);}
-    public void openFisher(Player p){Inventory inv=Bukkit.createInventory(null,54,FISHER_TITLE);header(inv,p,JobType.FISHER,Material.FISHING_ROD);int[]s={10,19,21,23,28,30,49};FisherSkill[]a=FisherSkill.values();for(int i=0;i<a.length;i++){FisherSkill x=a[i];int r=store.getSkillRank(p.getUniqueId(),x.key());List<String>l=lore(x.description(),r,x.maxRank(),x.requiredLevel(),x.essenceCost());if(x.prerequisite()!=null)l.add("§7Requires "+x.prerequisite().displayName()+" "+x.prerequisiteRank());if(x==FisherSkill.OCEANS_CALL)l.add((fisher.tideComplete(p)?"§a":"§c")+"Trial of the Tide");if(x==FisherSkill.KING_OF_TIDES)l.add((fisher.abyssComplete(p)?"§a":"§c")+"Trial of the Abyss");inv.setItem(s[i],item(x.icon(),"§9✦ "+x.displayName(),l,"upgrade_fisher_skill",x.name()));}inv.setItem(45,item(Material.HEART_OF_THE_SEA,"§9✦ Trials",List.of("§eLihat progress"),"open_fisher_trials",null));inv.setItem(53,back("back_main"));p.openInventory(inv);}
+    public void openFisher(Player p) {
+        var nodes = new ArrayList<Node>();
+        for (FisherSkill skill : FisherSkill.values()) {
+            nodes.add(new Node(skill.name(), skill.displayName(), skill.icon(), skill.description(),
+                    store.getSkillRank(p.getUniqueId(), skill.key()), skill.maxRank(), skill.requiredLevel(),
+                    skill.essenceCost(), skill.prerequisite() == null ? -1 : skill.prerequisite().ordinal(),
+                    skill.prerequisiteRank()));
+        }
+        tree(p, JobType.FISHER, FISHER_TITLE, nodes, "upgrade_fisher_skill",
+                new Trial("Trial of the Tide", fisher.tideComplete(p)), new Trial("Trial of the Abyss", fisher.abyssComplete(p)),
+                item(Material.HEART_OF_THE_SEA,"§9✦ Trials",List.of("§eLihat progress"),"open_fisher_trials",null));
+    }
+
     public void openFisherTrials(Player p){Inventory inv=Bukkit.createInventory(null,27,FISHER_TRIALS_TITLE);inv.setItem(11,item(Material.COD,"§9✦ Trial of the Tide",List.of("§fCatches: "+fisher.catches(p)+"/"+fisher.tideTarget(),fisher.tideComplete(p)?"§a✓ COMPLETED":"§eOcean's Call gate"),null,null));inv.setItem(15,item(Material.CONDUIT,"§3✦ Trial of the Abyss",List.of("§fCatches: "+fisher.catches(p)+"/"+fisher.abyssCatchTarget(),"§fTreasure: "+fisher.treasures(p)+"/"+fisher.abyssTreasureTarget(),"§fOcean catches: "+fisher.oceanCatches(p)+"/"+fisher.abyssOceanTarget(),fisher.abyssComplete(p)?"§a✓ COMPLETED":"§eAwakening gate"),null,null));inv.setItem(22,back("back_fisher"));p.openInventory(inv);}
 
-    private void header(Inventory inv, Player player, JobType job, Material material){JobProgress progress=db.getProgress(player.getUniqueId(),job);inv.setItem(4,item(material,"§b"+job.displayName(),List.of("§7"+JobRanks.title(job,progress.level()),"§fLevel: §b"+progress.level(),"§dFate Essence: "+db.getFateEssence(player.getUniqueId())),null,null));}
-    private List<String> lore(String description,int rank,int max,int level,int cost){List<String> lore=new ArrayList<>();lore.add("§7"+description);lore.add("");lore.add("§fRank: §b"+rank+"/"+max);lore.add("§fRequires Lv."+level);lore.add("§dCost: "+cost+" Fate Essence");lore.add("");lore.add(rank>=max?"§aMAXIMUM RANK":"§eKlik untuk upgrade.");return lore;}
+    private record Node(String id, String name, Material icon, String description, int rank,
+                        int max, int level, int cost, int parent, int required) {}
+    private record Trial(String title, boolean done) {}
+
+    private String xpBar(JobProgress progress) {
+        boolean capped = progress.level() >= levels.maxLevel();
+        long goal = Math.max(1L, levels.xpRequiredForNextLevel(progress.level()));
+        int percentage = capped ? 100 : (int) Math.clamp(progress.xp() * 100.0 / goal, 0.0, 99.0);
+        int filled = percentage / 10;
+        return "§3" + "▌".repeat(filled) + "§8" + "▌".repeat(10 - filled)
+                + " §b" + (capped ? "MAX" : percentage + "%");
+    }
+
+    private void link(Inventory inv, Node source, int minimum, int... slots) {
+        boolean ready = source.rank() >= minimum;
+        ItemStack pane = item(ready ? Material.LIME_STAINED_GLASS_PANE : Material.BROWN_STAINED_GLASS_PANE,
+                (ready ? "§a✓ " : "§e◇ ") + source.name(),
+                List.of("§7Rank " + source.rank() + " / " + minimum), null, null);
+        for (int slot : slots) inv.setItem(slot, pane);
+    }
+
+    private boolean requirement(List<String> lines, boolean met, String text) {
+        lines.add((met ? "§a✓ " : "§c✗ ") + text);
+        return met;
+    }
+
+    private void tree(Player player, JobType job, String title, List<Node> nodes, String action,
+                      Trial first, Trial last, ItemStack trials) {
+        Inventory inv = Bukkit.createInventory(null, 54, title);
+        JobProgress progress = db.getProgress(player.getUniqueId(), job);
+        int balance = db.getFateEssence(player.getUniqueId());
+        inv.setItem(4, item(job.icon(), "§b" + job.displayName(), List.of(
+                "§7" + JobRanks.title(job, progress.level()), "§fLevel §b" + progress.level(),
+                xpBar(progress), "§dFate Essence: " + balance, "§eKlik untuk menyegarkan."),
+                action.replace("upgrade_", "open_").replace("_skill", ""), null));
+        inv.setItem(0, item(Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE,"§6Spesialisasi",
+                List.of("§f"+plugin.specializations().label(player.getUniqueId(),job),"§eLihat pilihan"),"open_specialization",job.name()));
+        inv.setItem(45, trials);
+        inv.setItem(53, back("back_main"));
+        inv.setItem(8, item(Material.BOOK, "§ePanduan skill", List.of(
+                "§7Mulai dari atas, ikuti dua cabang.",
+                "§aHijau §7= syarat rank terpenuhi",
+                "§6Cokelat §7= rank belum cukup",
+                "§7Lihat syarat lengkap pada tiap skill.",
+                "§7Klik skill siap untuk menaikkan rank."), null, null));
+
+        // Resolve the two advanced skills by prerequisite, not their declaration order.
+        int left = nodes.get(4).parent() == 1 ? 4 : 5;
+        int right = left == 4 ? 5 : 4;
+        Node active = nodes.get(3);
+        int[] slots = {13, 11, 15, active.parent() == 0 ? 22 : 19, 0, 0, 49};
+        slots[left] = 29;
+        slots[right] = 33;
+        link(inv, nodes.get(0), nodes.get(1).required(), 12);
+        link(inv, nodes.get(0), nodes.get(2).required(), 14);
+        link(inv, nodes.get(1), nodes.get(left).required(), 20);
+        link(inv, nodes.get(2), nodes.get(right).required(), 24);
+        link(inv, nodes.get(left), 3, 38, 39);
+        link(inv, nodes.get(right), 3, 41, 42);
+        boolean branches = nodes.get(left).rank() >= 3 && nodes.get(right).rank() >= 3;
+        inv.setItem(40, item(branches ? Material.LIME_STAINED_GLASS_PANE : Material.BROWN_STAINED_GLASS_PANE,
+                "§6Awakening", List.of("§7Kedua cabang harus mencapai rank 3."), null, null));
+
+        for (int i = 0; i < nodes.size(); i++) {
+            Node node = nodes.get(i);
+            List<String> lines = new ArrayList<>();
+            lines.add("§7" + node.description());
+            lines.add("§fRank §b" + node.rank() + "/" + node.max());
+            boolean maxed = node.rank() >= node.max();
+            boolean ready = !maxed;
+            if (!maxed) {
+                ready &= requirement(lines, progress.level() >= node.level(), "Level " + node.level());
+                if (node.parent() >= 0) {
+                    Node parent = nodes.get(node.parent());
+                    ready &= requirement(lines, parent.rank() >= node.required(), parent.name() + " " + node.required());
+                }
+                if (i == 3) ready &= requirement(lines, first.done(), first.title());
+                if (i == 6) {
+                    for (int branch : new int[]{left, right}) {
+                        Node end = nodes.get(branch);
+                        ready &= requirement(lines, end.rank() >= 3, end.name() + " 3");
+                    }
+                    ready &= requirement(lines, last.done(), last.title());
+                }
+                ready &= requirement(lines, balance >= node.cost(), node.cost() + " Fate Essence");
+            }
+            String status = maxed ? "§6Maksimal" : ready ? "§aSiap" : node.rank() > 0 ? "§bAktif" : "§cTerkunci";
+            lines.add(ready ? "§eKlik untuk upgrade." : maxed ? "§6Rank tertinggi." : "§7Penuhi syarat bertanda silang.");
+            inv.setItem(slots[i], item(node.icon(), status + " §8• §f" + node.name(), lines,
+                    ready ? action : null, ready ? node.id() : null));
+        }
+        player.openInventory(inv);
+    }
+
     private ItemStack back(String action){return item(Material.ARROW,"§eKembali",List.of(),action,null);}
     private ItemStack item(Material material,String name,List<String> lore,String action,String skill){ItemStack stack=new ItemStack(material);ItemMeta meta=stack.getItemMeta();meta.setDisplayName(name);meta.setLore(lore);meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);if(action!=null)meta.getPersistentDataContainer().set(actionKey,PersistentDataType.STRING,action);if(skill!=null)meta.getPersistentDataContainer().set(skillKey,PersistentDataType.STRING,skill);stack.setItemMeta(meta);return stack;}
 }

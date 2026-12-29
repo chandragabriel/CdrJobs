@@ -1,5 +1,5 @@
 name: CdrJobs
-version: '1.7.0'
+version: '2.0.0'
 main: store.cadera.cdrjobs.CdrJobsPlugin
 api-version: '1.21'
 author: CADERA
@@ -8,11 +8,11 @@ softdepend: [PlaceholderAPI, Vault]
 commands:
   cdrjobs:
     aliases: [jobs, cjobs]
-    description: Open CdrJobs, Living Professions session, Fate Resonance, contracts, mastery, profile, leaderboards, Rite of Rebirth, or profession progression.
+    description: Open CdrJobs, specializations, Living Professions session, Fate Resonance, contracts, mastery, profile, leaderboards, Rite of Rebirth, or profession progression.
     usage: /cdrjobs
   cdrjobsadmin:
     aliases: [cjobsadmin]
-    description: CdrJobs administration and diagnostics.
+    description: CdrJobs activation, admin GUI and diagnostics.
     permission: cdrjobs.admin
 permissions:
   cdrjobs.use:

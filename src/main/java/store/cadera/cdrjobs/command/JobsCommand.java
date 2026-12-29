@@ -77,6 +77,18 @@ public final class JobsCommand implements CommandExecutor, TabCompleter {
 
         String sub = args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
+            case "spec", "specialization" -> {
+                JobType job = null;
+                if (args.length > 1) {
+                    try { job = JobType.valueOf(args[1].toUpperCase(Locale.ROOT)); }
+                    catch (IllegalArgumentException invalid) {
+                        player.sendMessage("§e/jobs spec [miner|farmer|hunter|lumberjack|fisher]");
+                        return true;
+                    }
+                }
+                plugin.specializations().open(player, job);
+            }
+            case "custom" -> plugin.openCustom(player,false);
             case "profile" -> openProfile(player, args);
             case "top", "leaderboard" -> showLeaderboard(player, args);
             case "mastery", "prestige" -> showMastery(player, args);
@@ -402,8 +414,8 @@ public final class JobsCommand implements CommandExecutor, TabCompleter {
     @Override
     public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                                  @NotNull String alias, @NotNull String[] args) {
-        if (args.length == 1) return List.of("profile", "top", "mastery", "contracts", "resonance", "rebirth", "stats", "miner", "farmer", "hunter", "lumberjack", "fisher", "trials", "ability");
-        if (args.length == 2 && (args[0].equalsIgnoreCase("trials") || args[0].equalsIgnoreCase("ability")
+        if (args.length == 1) return List.of("spec", "custom", "profile", "top", "mastery", "contracts", "resonance", "rebirth", "stats", "miner", "farmer", "hunter", "lumberjack", "fisher", "trials", "ability");
+        if (args.length == 2 && (args[0].equalsIgnoreCase("spec") || args[0].equalsIgnoreCase("specialization") || args[0].equalsIgnoreCase("trials") || args[0].equalsIgnoreCase("ability")
                 || args[0].equalsIgnoreCase("rebirth") || args[0].equalsIgnoreCase("respec")
                 || args[0].equalsIgnoreCase("mastery") || args[0].equalsIgnoreCase("prestige"))) {
             return List.of("miner", "farmer", "hunter", "lumberjack", "fisher");

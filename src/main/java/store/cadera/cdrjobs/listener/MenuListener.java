@@ -49,6 +49,7 @@ public final class MenuListener implements Listener {
         if (!isCdrJobsMenu(title)) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (event.getRawSlot() < 0 || event.getRawSlot() >= event.getView().getTopInventory().getSize()) return;
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta()) return;
         ItemMeta meta = clicked.getItemMeta();
@@ -57,6 +58,11 @@ public final class MenuListener implements Listener {
         if (action == null) return;
         try {
             switch (action) {
+                case "open_specialization" -> org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (player.isOnline() && player.getOpenInventory().getTopInventory().equals(event.getView().getTopInventory()))
+                        plugin.specializations().open(player,id==null ? null : JobType.valueOf(id));
+                });
+                case "open_custom" -> org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> plugin.openCustom(player,false));
                 case "open_profile" -> menu.openProfile(player, player);
                 case "open_miner", "back_miner" -> menu.openMiner(player);
                 case "open_miner_trials" -> menu.openTrials(player);
